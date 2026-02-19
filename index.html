@@ -1,0 +1,189 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
+<html>
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  <meta http-equiv="Content-Style-Type" content="text/css">
+  <title></title>
+  <meta name="Generator" content="Cocoa HTML Writer">
+  <meta name="CocoaVersion" content="2685.1">
+  <style type="text/css">
+  </style>
+</head>
+<body>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<title>Compilatore PDF Ufficiale</title>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+
+<style>
+body { font-family: sans-serif; background:#eef2f7; padding:20px; display:flex; justify-content:center; }
+.box { background:white; padding:25px; border-radius:12px; width:100%; max-width:600px; box-shadow:0 8px 20px rgba(0,0,0,0.1); }
+h2 { text-align:center; }
+label { font-weight:bold; display:block; margin-top:10px; }
+input { width:100%; padding:8px; margin-top:5px; }
+button { width:100%; padding:15px; background:#28a745; color:white; border:none; border-radius:8px; font-size:16px; margin-top:20px; cursor:pointer; }
+button:hover { background:#218838; }
+#status { text-align:center; margin-top:15px; font-weight:bold; }
+</style>
+</head>
+
+<body>
+
+<div class="box">
+
+<h2>Compilatore Licenza Estera</h2>
+
+<label>Allegato A</label>
+<input type="file" id="fileA" accept="application/pdf">
+
+<label>Dichiarazione</label>
+<input type="file" id="fileD" accept="application/pdf">
+
+<hr>
+
+<label>Grado, Cognome e Nome</label>
+<input type="text" id="nom">
+
+<label>Luogo e Data di nascita</label>
+<input type="text" id="nascita">
+
+<label>Incarico</label>
+<input type="text" id="incarico">
+
+<label>Paese / Destinazione</label>
+<input type="text" id="paese">
+
+<label>Recapito estero</label>
+<input type="text" id="recapito">
+
+<label>Durata permanenza</label>
+<input type="text" id="durata">
+
+<label>Documento identità</label>
+<input type="text" id="documento">
+
+<label>Mezzi trasporto</label>
+<input type="text" id="mezzi">
+
+<label>Firma</label>
+<input type="text" id="firma">
+
+<button id="btn">GENERA PDF</button>
+
+<div id="status"></div>
+
+</div>
+
+<script>
+
+document.getElementById("btn").onclick = async () => {
+
+const status = document.getElementById("status");
+const fileA = document.getElementById("fileA").files[0];
+const fileD = document.getElementById("fileD").files[0];
+
+if (!fileA || !fileD) {
+    status.innerText = "Seleziona entrambi i PDF";
+    status.style.color = "red";
+    return;
+}
+
+try {
+
+status.innerText = "Elaborazione in corso...";
+status.style.color = "blue";
+
+const dataOggi = new Date().toLocaleDateString("it-IT", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric"
+});
+
+const localitaData = "POZZUOLI, " + dataOggi;
+
+const dati = {
+    nom: document.getElementById("nom").value.toUpperCase(),
+    nascita: document.getElementById("nascita").value,
+    incarico: document.getElementById("incarico").value,
+    paese: document.getElementById("paese").value,
+    recapito: document.getElementById("recapito").value,
+    durata: document.getElementById("durata").value,
+    documento: document.getElementById("documento").value,
+    mezzi: document.getElementById("mezzi").value,
+    firma: document.getElementById("firma").value
+};
+
+const readFile = file => new Promise((resolve,reject)=>{
+    const r=new FileReader();
+    r.onload=()=>resolve(r.result);
+    r.onerror=()=>reject();
+    r.readAsArrayBuffer(file);
+});
+
+function setIfExists(form, name, value){
+    try{
+        const field=form.getTextField(name);
+        field.setText(value);
+    }catch(e){}
+}
+
+function autoCompile(form){
+
+    form.getFields().forEach(field=>{
+        const n=field.getName().toLowerCase();
+
+        if(n.includes("sottoscrit")) setIfExists(form, field.getName(), dati.nom);
+        else if(n.includes("nato")) setIfExists(form, field.getName(), dati.nascita);
+        else if(n.includes("incarico")) setIfExists(form, field.getName(), dati.incarico);
+        else if(n.includes("paese")) setIfExists(form, field.getName(), dati.paese);
+        else if(n.includes("recapito")) setIfExists(form, field.getName(), dati.recapito);
+        else if(n.includes("durata")) setIfExists(form, field.getName(), dati.durata);
+        else if(n.includes("document")) setIfExists(form, field.getName(), dati.documento);
+        else if(n.includes("mezzi") || n==="3") setIfExists(form, field.getName(), dati.mezzi);
+        else if(n.includes("localit")) setIfExists(form, field.getName(), localitaData);
+        else if(n.includes("firma")) setIfExists(form, field.getName(), dati.firma);
+    });
+
+    form.flatten();
+}
+
+// ===== ALLEGATO A =====
+const pdfA = await PDFLib.PDFDocument.load(await readFile(fileA));
+autoCompile(pdfA.getForm());
+download(await pdfA.save(), "Compilato_Allegato_A.pdf");
+
+// ===== DICHIARAZIONE =====
+const pdfD = await PDFLib.PDFDocument.load(await readFile(fileD));
+autoCompile(pdfD.getForm());
+download(await pdfD.save(), "Compilato_Dichiarazione.pdf");
+
+status.innerText="PDF generati correttamente!";
+status.style.color="green";
+
+}catch(err){
+console.error(err);
+status.innerText="Errore durante la compilazione";
+status.style.color="red";
+}
+
+};
+
+function download(bytes, filename){
+const blob=new Blob([bytes],{type:"application/pdf"});
+const link=document.createElement("a");
+link.href=URL.createObjectURL(blob);
+link.download=filename;
+document.body.appendChild(link);
+link.click();
+document.body.removeChild(link);
+URL.revokeObjectURL(link.href);
+}
+
+</script>
+
+</body>
+</html>
